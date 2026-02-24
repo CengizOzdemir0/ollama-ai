@@ -1,0 +1,14 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: ollama-ai
+  thymeleaf:
+    cache: false
+    encoding: UTF-8
+
+ollama:
+  base-url: http://185.136.206.32:11434
+  model: llama3
+  timeout-seconds: 120

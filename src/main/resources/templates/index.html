@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ollama AI Chat</title>
+    <meta name="description" content="Kendi sunucundaki Ollama yapay zekası ile sohbet et.">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50:  '#f0f9ff',
+                            100: '#e0f2fe',
+                            400: '#38bdf8',
+                            500: '#0ea5e9',
+                            600: '#0284c7',
+                            700: '#0369a1',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+        * { font-family: 'Inter', sans-serif; }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #1e293b; }
+        ::-webkit-scrollbar-thumb { background: #475569; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+
+        /* Fade-in animation */
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(16px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+        .fade-in { animation: fadeInUp 0.4s ease both; }
+
+        /* Loading dots */
+        @keyframes bounce {
+            0%, 80%, 100% { transform: scale(0); }
+            40%           { transform: scale(1); }
+        }
+        .dot { animation: bounce 1.4s infinite ease-in-out both; }
+        .dot:nth-child(1) { animation-delay: -0.32s; }
+        .dot:nth-child(2) { animation-delay: -0.16s; }
+
+        /* Gradient border on textarea focus */
+        textarea:focus {
+            outline: none;
+            box-shadow: 0 0 0 2px #0ea5e9;
+        }
+
+        /* Prose-style response text */
+        .response-text {
+            white-space: pre-wrap;
+            line-height: 1.75;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-slate-100">
+
+    <!-- ────────── Header ────────── -->
+    <header class="sticky top-0 z-10 backdrop-blur-md bg-slate-900/80 border-b border-slate-700/60">
+        <div class="max-w-3xl mx-auto px-4 py-4 flex items-center gap-3">
+            <!-- Icon -->
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-400 to-blue-600 flex items-center justify-center shadow-lg shadow-sky-500/30">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-white" fill="none"
+                     viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                          d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15M14.25 3.104c.251.023.501.05.75.082M19.8 15l-1.57.393A9.065 9.065 0 0112 15a9.065 9.065 0 00-6.23-.607L5 14.5m14.8.5-1.57-.393M5 14.5l-.8.207"/>
+                </svg>
+            </div>
+            <div>
+                <h1 class="text-lg font-700 font-bold text-white leading-tight">Ollama AI Chat</h1>
+                <p class="text-xs text-slate-400">Kendi sunucun • Yerel model</p>
+            </div>
+            <!-- Status badge -->
+            <span class="ml-auto flex items-center gap-1.5 text-xs text-emerald-400 bg-emerald-400/10 px-2.5 py-1 rounded-full">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                Çevrimiçi
+            </span>
+        </div>
+    </header>
+
+    <!-- ────────── Main ────────── -->
+    <main class="max-w-3xl mx-auto px-4 py-8 space-y-6">
+
+        <!-- ── Welcome card (only when no conversation yet) ── -->
+        <div th:if="${prompt == null}" class="fade-in">
+            <div class="rounded-2xl border border-slate-700/60 bg-slate-800/50 p-8 text-center space-y-4">
+                <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-sky-400 to-blue-600 flex items-center justify-center shadow-xl shadow-sky-500/30">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8 text-white" fill="none"
+                         viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                        <path stroke-linecap="round" stroke-linejoin="round"
+                              d="M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 01-2.555-.337A5.972 5.972 0 015.41 20.97a5.969 5.969 0 01-.474-.065 4.48 4.48 0 00.978-2.025c.09-.457-.133-.901-.467-1.226C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25z"/>
+                    </svg>
+                </div>
+                <h2 class="text-2xl font-bold text-white">Merhaba! 👋</h2>
+                <p class="text-slate-400 max-w-md mx-auto text-sm leading-relaxed">
+                    Sunucundaki Ollama modeline bağlıyım. Aşağıya sorunuzu yazın,
+                    size en iyi şekilde yardımcı olmaya çalışayım.
+                </p>
+                <!-- Suggestion chips -->
+                <div class="flex flex-wrap justify-center gap-2 pt-2" id="suggestions">
+                    <button type="button" onclick="fillPrompt(this)"
+                            class="px-3 py-1.5 rounded-full text-xs bg-slate-700 hover:bg-slate-600 text-slate-300 hover:text-white transition-colors duration-200 border border-slate-600">
+                        Python'da Fibonacci yaz
+                    </button>
+                    <button type="button" onclick="fillPrompt(this)"
+                            class="px-3 py-1.5 rounded-full text-xs bg-slate-700 hover:bg-slate-600 text-slate-300 hover:text-white transition-colors duration-200 border border-slate-600">
+                        REST API nedir?
+                    </button>
+                    <button type="button" onclick="fillPrompt(this)"
+                            class="px-3 py-1.5 rounded-full text-xs bg-slate-700 hover:bg-slate-600 text-slate-300 hover:text-white transition-colors duration-200 border border-slate-600">
+                        Docker komutlarını özetle
+                    </button>
+                    <button type="button" onclick="fillPrompt(this)"
+                            class="px-3 py-1.5 rounded-full text-xs bg-slate-700 hover:bg-slate-600 text-slate-300 hover:text-white transition-colors duration-200 border border-slate-600">
+                        Spring Boot avantajları
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ── Conversation card ── -->
+        <div th:if="${prompt != null}" class="space-y-4 fade-in">
+
+            <!-- User message -->
+            <div class="flex justify-end">
+                <div class="max-w-[85%] rounded-2xl rounded-tr-sm bg-gradient-to-br from-sky-500 to-blue-600 px-5 py-3.5 shadow-lg shadow-sky-500/20">
+                    <p class="text-sm font-medium text-white/80 mb-1">Sen</p>
+                    <p class="text-white text-sm leading-relaxed" th:text="${prompt}"></p>
+                </div>
+            </div>
+
+            <!-- AI message -->
+            <div class="flex justify-start">
+                <div class="flex gap-3 max-w-[90%]">
+                    <!-- Avatar -->
+                    <div class="shrink-0 w-8 h-8 rounded-xl bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center shadow-lg shadow-violet-500/30 mt-1">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-white" fill="none"
+                             viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                  d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5"/>
+                        </svg>
+                    </div>
+                    <!-- Bubble -->
+                    <div class="rounded-2xl rounded-tl-sm bg-slate-800 border border-slate-700/60 px-5 py-4 shadow-lg">
+                        <p class="text-xs font-medium text-violet-400 mb-2">Ollama AI</p>
+                        <p class="response-text text-sm text-slate-200" th:text="${response}"></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Ask again button -->
+            <div class="text-center pt-2">
+                <a href="/" class="inline-flex items-center gap-2 text-sm text-sky-400 hover:text-sky-300 transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                    </svg>
+                    Yeni soru sor
+                </a>
+            </div>
+        </div>
+
+        <!-- ── Error message ── -->
+        <div th:if="${error != null}" class="fade-in rounded-xl border border-red-500/40 bg-red-500/10 px-5 py-4 text-sm text-red-400">
+            <span th:text="${error}"></span>
+        </div>
+
+        <!-- ──────────────────────────────────────── -->
+        <!-- Input form (sticky at bottom on mobile) -->
+        <!-- ──────────────────────────────────────── -->
+        <div class="sticky bottom-4">
+            <form id="chatForm" th:action="@{/chat}" method="post" onsubmit="return handleSubmit()">
+                <div class="rounded-2xl border border-slate-700/60 bg-slate-800/90 backdrop-blur-md shadow-2xl shadow-black/40 p-3">
+                    <textarea
+                        id="prompt"
+                        name="prompt"
+                        rows="3"
+                        placeholder="Sorunuzu buraya yazın... (Ctrl+Enter ile gönder)"
+                        class="w-full bg-transparent text-slate-100 placeholder-slate-500 text-sm resize-none rounded-xl px-2 py-2 transition-shadow duration-200"
+                        onkeydown="handleKeydown(event)"
+                    ></textarea>
+
+                    <div class="flex items-center justify-between pt-1 px-1">
+                        <span class="text-xs text-slate-500">
+                            <kbd class="px-1.5 py-0.5 rounded bg-slate-700 text-slate-400 text-[10px]">Ctrl</kbd>
+                            +
+                            <kbd class="px-1.5 py-0.5 rounded bg-slate-700 text-slate-400 text-[10px]">Enter</kbd>
+                            &nbsp;gönder
+                        </span>
+
+                        <button type="submit" id="submitBtn"
+                                class="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white text-sm font-semibold transition-all duration-200 shadow-lg shadow-sky-500/30 hover:shadow-sky-500/50 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed">
+                            <span id="btnText">Gönder</span>
+                            <!-- Loading dots (hidden by default) -->
+                            <div id="btnLoader" class="hidden flex gap-1">
+                                <span class="dot w-1.5 h-1.5 bg-white rounded-full inline-block"></span>
+                                <span class="dot w-1.5 h-1.5 bg-white rounded-full inline-block"></span>
+                                <span class="dot w-1.5 h-1.5 bg-white rounded-full inline-block"></span>
+                            </div>
+                            <!-- Send icon -->
+                            <svg id="btnIcon" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none"
+                                 viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.269 20.876L5.999 12zm0 0h7.5"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+    </main>
+
+    <!-- ────────── Footer ────────── -->
+    <footer class="text-center text-xs text-slate-600 py-6">
+        <p>Powered by <span class="text-slate-500">Ollama</span> · Spring Boot 3 · Thymeleaf</p>
+    </footer>
+
+    <script>
+        // Ctrl+Enter → submit
+        function handleKeydown(event) {
+            if (event.ctrlKey && event.key === 'Enter') {
+                event.preventDefault();
+                document.getElementById('chatForm').dispatchEvent(new Event('submit'));
+                handleSubmit();
+                document.getElementById('chatForm').submit();
+            }
+        }
+
+        // Show loading state
+        function handleSubmit() {
+            const prompt = document.getElementById('prompt').value.trim();
+            if (!prompt) return false;
+
+            const btn        = document.getElementById('submitBtn');
+            const btnText    = document.getElementById('btnText');
+            const btnLoader  = document.getElementById('btnLoader');
+            const btnIcon    = document.getElementById('btnIcon');
+
+            btn.disabled  = true;
+            btnText.textContent = 'Yanıt bekleniyor...';
+            btnLoader.classList.remove('hidden');
+            btnLoader.classList.add('flex');
+            btnIcon.classList.add('hidden');
+
+            return true;
+        }
+
+        // Fill textarea from suggestion chips
+        function fillPrompt(btn) {
+            document.getElementById('prompt').value = btn.textContent.trim();
+            document.getElementById('prompt').focus();
+        }
+
+        // Auto-focus textarea
+        document.getElementById('prompt').focus();
+    </script>
+</body>
+</html>
